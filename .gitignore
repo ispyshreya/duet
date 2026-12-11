@@ -1,0 +1,65 @@
+# Private, machine-specific configuration (copy config.example.toml to config.toml)
+config.toml
+config.*.toml
+!config.example.toml
+
+# Credentials, keys, authentication files and environment variables
+.env
+.env.*
+*.env
+.envrc
+*.pem
+*.key
+*.pfx
+*.p12
+id_rsa*
+id_ed25519*
+auth.json
+.credentials*
+credentials*
+secrets*
+.netrc
+.npmrc
+.pypirc
+.claude.json
+.claude/
+.codex/
+.ssh/
+
+# Session data: transcripts, decision logs, generated deliverables
+sessions/
+scratch/
+state.json
+transcript.md
+deliverable.md
+
+# Raw CLI output and logs
+*.log
+*.jsonl
+*.stdout
+*.stderr
+logs/
+
+# Private notes and personal context files (personal information, local paths)
+local/
+context.md
+context.*.md
+*.context.md
+context.txt
+CLAUDE.local.md
+
+# Virtual environments and caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.tmp
+
+# Editors and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,69 @@
+# Copy this file to config.toml and adjust it. config.toml is ignored by git.
+# Do not put API keys or other secrets here: duet uses the CLIs' own subscription sign-in.
+
+[session]
+dir = "sessions"              # relative to this file; ignored by git
+max_rounds = 2                # round 1 = proposals + critique; later rounds only on open objections
+max_items = 10                # requested upper bound on proposal items per model
+implementation_prompt = false # append a Claude Code implementation prompt to the deliverable
+mode = "symmetric"            # or "propose-critique": the proposer proposes and revises, the critic only reviews
+
+[budget]
+max_model_calls = 12          # CLI invocations, repairs and retries included
+max_elapsed_seconds = 900     # time the engine is working, not time the session sits idle
+# Usage limits below are POST-CALL: they are checked after a call finishes, so the call that reaches
+# a limit completes (and concurrent calls can both overshoot). Further calls are then blocked and the
+# session finalizes. Values a CLI does not report are never counted.
+# max_cost_usd = 1.00         # post-call; Claude's list-price estimate only, Codex reports no cost
+# max_total_tokens = 1000000  # post-call; input (cached included) + output, both providers
+
+[budget.claude]               # post-call token limits for Claude
+# max_input_tokens = 200000        # uncached input
+# max_cached_input_tokens = 500000
+# max_output_tokens = 30000
+
+[budget.codex]                # post-call token limits for Codex
+# max_input_tokens = 200000        # uncached input
+# max_cached_input_tokens = 800000
+# max_output_tokens = 20000
+
+[timeouts]
+call_seconds = 300
+preflight_seconds = 30
+
+# Where the CLIs are. These defaults point at the binaries bundled with the VS Code extensions on Windows.
+# "*" picks the newest match, because VS Code renames the folder on every extension update.
+# For a standalone install, use the path of the native executable (not a .cmd or .bat wrapper).
+[providers.claude]
+path = "~/.vscode/extensions/anthropic.claude-code-*-win32-x64/resources/native-binary/claude.exe"
+
+[providers.codex]
+path = "~/.vscode/extensions/openai.chatgpt-*-win32-x64/bin/windows-x86_64/codex.exe"
+windows_sandbox = "elevated"  # read the security section of README.md before running Codex
+# Codex's sandbox changes filesystem permissions (README.md, "Before you run it"). While this is false,
+# duet asks you to type yes once per repository. Set true only if you accept that on your own machine.
+accept_acl_changes = false
+
+# Exactly two agents. The name is yours (lower-case letters, digits, underscores); it prefixes item ids.
+# Two agents may use the same provider. effort is optional: leave it out for the CLI's own default.
+#   claude: low | medium | high | xhigh | max          (claude --effort)
+#   codex:  low | medium | high | xhigh | max          (-c model_reasoning_effort; see `codex debug models`)
+# role: "peer" for both when session.mode is "symmetric"; one "proposer" and one "critic" for "propose-critique".
+[agents.claude]
+provider = "claude"
+model = "sonnet"
+# effort = "medium"
+role = "peer"
+
+[agents.codex]
+provider = "codex"
+model = "gpt-6.2-sol"         # pick a model your account offers: codex debug models
+# effort = "low"
+role = "peer"
+
+[synthesis]
+enabled = false               # one extra model call that writes a narrative above the structured plan
+# agent = "claude"            # which agent writes it; default: the first agent
+
+[citations]
+max_quote_lines = 40          # longer ranges are truncated and cannot be marked verified
