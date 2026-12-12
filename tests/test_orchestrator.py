@@ -198,12 +198,37 @@ def test_same_recommendation_from_both_is_listed_once(tmp_path):
     assert re.search(r"^  - Also proposed: Write tests .*codex-1", decisions, re.M)
 
 
-def test_reviews_of_unknown_or_own_items_are_ignored(tmp_path):
-    claude = FakeProvider("claude", proposal("A"), critique(review("claude-1"), review("codex-99")))
-    codex = FakeProvider("codex", proposal("B"), critique())
+def test_an_unknown_or_own_decision_id_is_sent_back_once_with_the_valid_ids(tmp_path):
+    bad = critique(review("claude-1"), review("codex-99"))
+    claude = FakeProvider("claude", proposal("A"), bad, critique(review("codex-1")))
+    codex = FakeProvider("codex", proposal("B"), critique(review("claude-1")))
+    orch = start(tmp_path, claude, codex)
+    state = orch.run()
+    assert state.status == "finalized"
+    repair = claude.calls[2].prompt  # the retry names the problem and the ids that may be cited
+    assert "unknown decision id(s) 'claude-1', 'codex-99'" in repair and "you may cite are: codex-1" in repair
+    assert [c.is_repair for c in state.calls if c.who == "claude" and c.step == "critique"] == [False, True]
+    assert item(orch, "codex-1").reviewed and not item(orch, "claude-1").withdrawn
+
+
+def test_a_second_answer_with_unknown_ids_stops_the_session_and_applies_nothing(tmp_path):
+    bad = critique(review("codex-99"))
+    claude = FakeProvider("claude", proposal("A"), bad, bad)
+    codex = FakeProvider("codex", proposal("B"), critique(review("claude-1")))
+    orch = start(tmp_path, claude, codex)
+    state = orch.run()
+    assert state.status == "error" and state.last_error.kind == "malformed"
+    assert "unknown decision id" in state.last_error.message
+    assert not item(orch, "codex-1").reviewed
+
+
+def test_a_revision_citing_an_unknown_decision_is_sent_back(tmp_path):
+    claude, codex = disputed(revision(response("codex-1", "concede")),
+                             revision(response("claude-1", "maintain", reason="it holds")))
     orch = start(tmp_path, claude, codex)
     orch.run()
-    assert [(i.id, i.reviewed) for i in orch.state.items] == [("claude-1", False), ("codex-1", False)]
+    repair = next(c.prompt for c in claude.calls if "unknown decision id(s) 'codex-1'" in c.prompt)
+    assert "you may cite are: claude-1" in repair
 
 
 # --- evidence -------------------------------------------------------------------------------

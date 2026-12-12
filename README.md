@@ -199,6 +199,33 @@ pytest -m live -s     # real CLIs; uses subscription quota and runs Codex's sand
 - **What ends up in session files.** `sessions/` is unencrypted and may contain details of your project. Do not publish it.
 - **The implementation prompt.** It is model-written text. Review it before giving it to a coding agent.
 
+## Web interface
+
+A local, conversation-first web app (React, TypeScript, Vite, Tailwind) on top of a FastAPI backend (`duet_web/`). The engine is unchanged and framework-free; the backend runs each session in a worker subprocess. Spec: `docs/SPEC.md`, Phase 3. Screenshots: `docs/screenshots/`.
+
+**Launch** (Windows, from the repo root):
+
+```
+.\launch.ps1            # or launch.cmd: installs/builds the frontend if needed, starts the backend
+.\launch.ps1 -Rebuild   # force a frontend rebuild
+.\launch.ps1 -Dev       # backend plus Vite hot-reload dev server on :5173
+```
+
+First time only: `.venv\Scripts\python -m pip install -r requirements-web.txt` (Node 20+ is needed for the frontend). The launcher prints a one-time sign-in link and opens it. It sets an HttpOnly cookie; the CSRF token lives only in page memory. With `-Dev`, open the same link but with port 5173. Backend options go after `--`, for example `.\launch.ps1 -- --port 8770 --max-active 2`.
+
+**What it does:** session history (command-line sessions are read-only), new-session setup with per-agent provider, model, effort and role (symmetric or propose-critique, same or mixed providers), live conversation from real step-level progress, start/pause/resume/stop/finalize, expandable decisions, disagreements, evidence and usage, and a deliverable view with copy and Markdown download. Codex's permission change is never accepted automatically: the web path ignores `accept_acl_changes` and asks for explicit consent per repository.
+
+**Tests** (mocked providers only):
+
+```
+.venv\Scripts\python -m pytest -q       # backend and engine, live tests excluded
+cd web; npm test                          # component and integration tests (vitest)
+cd web; npm run build; npm run e2e        # browser tests against a mocked-provider server (needs Edge or Chrome)
+SHOTS=1 npm run e2e                       # also rewrites docs/screenshots/
+```
+
+**Limits:** plain HTTP on loopback, single-user protection only, one backend per sessions folder. Responses appear when each model call completes (there is no token streaming). Human intervention and sequential relay mode are not built yet. Sessions made by the CLI cannot be started from the web.
+
 ## Known limitations
 
 - Windows only in practice; other platforms are untested.

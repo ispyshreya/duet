@@ -232,6 +232,10 @@ class Orchestrator:
     def _role(self, role: str) -> str:
         return next(n for n, a in self.config.agents.items() if a.role == role)
 
+    def active_agents(self) -> list[str]:
+        """Who is expected to make a call in the current step (an agent with nothing to review may be skipped)."""
+        return [n for n in self._active(self.state.step) if n not in self.state.done_providers]
+
     def _active(self, step: str) -> list[str]:
         """Who makes a call in this step. Symmetric: both. Propose-critique: the proposer proposes and
         revises, the critic only reviews."""
@@ -303,26 +307,40 @@ class Orchestrator:
                 prompt = prompts.critique(state.topic, has_repo, other, shown, own, questions, own_questions,
                                           first_round, state.context, self._fetch(wanted), version,
                                           self._may_add(name))
-                plans.append(_Plan(name, schemas.Critique, prompt, read, check=self._critique_rules(version),
-                                   delivered=wanted))
+                plans.append(_Plan(name, schemas.Critique, prompt, read,
+                                   check=self._critique_rules(version, set(read)), delivered=wanted))
             elif state.step == "revise":
                 if items := [i for i in self._to_revise() if i.author == name]:
                     shown = [(i, self._check(i.citations).quotes) for i in items]
                     prompt = prompts.revision(state.topic, has_repo, shown, state.context, self._fetch(wanted),
                                               version)
                     plans.append(_Plan(name, schemas.Revision, prompt, dict.fromkeys(i.id for i in items),
-                                       check=self._revision_rules(version), delivered=wanted))
+                                       check=self._revision_rules(version, {i.id for i in items}),
+                                       delivered=wanted))
         return plans
 
     def _may_add(self, agent: str) -> bool:
         return self.config.agents[agent].role != "critic"
 
     @staticmethod
-    def _critique_rules(version: str) -> Callable[[BaseModel], str | None]:
+    def _unknown_ids(cited: Iterable[str], valid: set[str]) -> str | None:
+        """An explicit complaint, sent back through the bounded repair, when an answer cites a decision
+        that was not put in front of it: a typo, an invented id, or the agent's own item."""
+        bad = list(dict.fromkeys(i for i in cited if i not in valid))
+        if not bad:
+            return None
+        allowed = ", ".join(sorted(valid)) or "none"
+        return f"unknown decision id(s) {', '.join(map(repr, bad))}; the decisions you may cite are: {allowed}"
+
+    @classmethod
+    def _critique_rules(cls, version: str, valid: set[str]) -> Callable[[BaseModel], str | None]:
         def rules(answer: schemas.Critique) -> str | None:
             problems = []
             if answer.proposal_version != version:
                 problems.append(f"proposal_version must be {version!r}, not {answer.proposal_version!r}")
+            if unknown := cls._unknown_ids((e.item_id for e in (*answer.accept, *answer.object, *answer.replace)),
+                                           valid):
+                problems.append(unknown)
             if (words := len(answer.note.split())) > prompts.NOTE_WORDS:
                 problems.append(f"note has {words} words; at most {prompts.NOTE_WORDS}")
             if answer.no_new_objections:
@@ -336,12 +354,12 @@ class Orchestrator:
             return "; ".join(problems) or None
         return rules
 
-    @staticmethod
-    def _revision_rules(version: str) -> Callable[[BaseModel], str | None]:
+    @classmethod
+    def _revision_rules(cls, version: str, valid: set[str]) -> Callable[[BaseModel], str | None]:
         def rules(answer: schemas.Revision) -> str | None:
             if answer.proposal_version != version:
                 return f"proposal_version must be {version!r}, not {answer.proposal_version!r}"
-            return None
+            return cls._unknown_ids((r.item_id for r in answer.responses), valid)
         return rules
 
     # --- executing a step ---------------------------------------------------------------------

@@ -64,12 +64,22 @@ From --help/docs (not memory): versions, auth status, non-interactive mode (clau
 - Final deliverable (markdown): decisions, disputed alternatives, needs_user questions; optional implementation prompt for Claude Code.
 - One config.toml: rounds, budgets, timeouts, models, paths.
 
-## Phase 3: Streamlit UI, bound to 127.0.0.1
-Topic input, optional repo dir, side-by-side Claude/Codex panels, decision log, intervention box between steps. Orchestrator runs in a separate worker process writing state to disk; UI polls it. Lock file prevents concurrent workers per session. Controls: Pause = halt after current step (in-flight call finishes); Resume = continue from saved state; Stop = kill full subprocess tree (Windows-safe, e.g. psutil), save state; Finalize = consolidate now from current state.
+## Phase 3: local web interface (amended; replaces the earlier Streamlit plan)
+Stack: React and TypeScript, Tailwind CSS, FastAPI, Server-Sent Events. The engine (`duet/`) stays free of any web framework and is used through `Orchestrator`, `load_config`, `load_state` and the session files only. The web code lives in `duet_web/` (backend) and `web/` (frontend); `tests/test_independence.py` enforces the boundary. Localhost only, bound to 127.0.0.1. No database, no hosting, no new providers.
+
+- **Worker.** Each running session is a subprocess (`python -m duet_web.worker <session>`) that loops `Orchestrator.step()`. The backend never runs orchestration itself. One lock file per session (`worker.lock`), acquired atomically by the worker, records pid and process creation time; a holder is trusted only after its identity is verified. A stale lock is taken over atomically. By default one session is active at a time; the limit can be raised to two.
+- **Controls.** *Pause*: halt after the current step; calls in flight finish; resumable. *Stop*: kill the worker's whole process tree now; the session stays resumable and is never finalized. *Resume*: start a new worker from the saved state. *Finalize*: consolidate from the current state after the current step and write the deliverable; terminal.
+- **Recovery.** A session with no live worker is classified from files alone: not started, paused, stopped, interrupted (worker died unrecorded), error (provider failure), finalized.
+- **Authentication.** A random per-launch token is exchanged once for an HttpOnly, SameSite=Strict session cookie. Every API route (reads, writes, SSE) requires that cookie. Host and Origin are validated; writes also need a CSRF header.
+- **Permission change consent.** Codex's Windows sandbox permission change is never accepted automatically. The web path ignores `accept_acl_changes`, and a session using Codex starts only after an explicit consent request for that repository.
+- **Live updates.** SSE streams a snapshot, then a new view whenever `state.json` or `worker.json` changes.
+- **Interface.** Conversation first, like a modern AI chat application. Decisions, verification and usage live in secondary expandable panels. (Frontend: later stage.)
+- **Human intervention** (answering questions, adding notes, confirming or rejecting items) is required but needs engine changes; it is a separate stage.
+- **Invalid decision ids.** A critique or revision that cites a decision it was not shown is rejected through the existing bounded repair retry, naming the valid ids.
 
 ## Phase 4: benchmark script
 On 3-5 problems I provide, run: Claude alone; Codex alone; Claude self-critique with matched rounds (label "matched-round baseline", not equal compute); Claude+Codex. Record actual tokens/cost where available. Export anonymized, shuffled outputs for my blind grading. Rubric: accuracy, missed requirements, unsupported claims, feasibility, unnecessary complexity; plus time and cost.
 
 ## Phase 5: README with setup, usage, limitations, results.
 
-Constraints: Python; deps limited to streamlit, pydantic, psutil, pytest unless justified. No React/FastAPI/SQLite/Docker/vector DB/agent frameworks; no features beyond this spec. Verify capabilities; never invent flags. Ask before architectural changes or any write access. Reports: brief (verified capabilities, test results, limitations, blockers).
+Constraints: Python. The engine's dependencies stay pydantic and psutil. Web dependencies (fastapi, uvicorn, httpx for tests; React, TypeScript, Tailwind in `web/`) are separate (`requirements-web.txt`). No SQLite, Docker, vector DB or agent frameworks; no features beyond this spec. Verify capabilities; never invent flags. Ask before architectural changes or any write access. Reports: brief (verified capabilities, test results, limitations, blockers).

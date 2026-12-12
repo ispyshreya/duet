@@ -1,23 +1,24 @@
 # Roadmap
 
-Nothing in this file is built or authorized. It records direction and the questions that decide it. The engine
+Items below are direction only unless marked otherwise. Phase 3 (web backend: read API, session creation, worker lifecycle and controls) is authorized and in progress; the frontend and human intervention are separate later stages. It records direction and the questions that decide it. The engine
 in this repository stays a local, planning-only tool until the person who owns the project says otherwise.
 
 ## Approved direction (not authorized to build)
 
-- An open-source, downloadable **desktop roundtable**: a local app in which AI participants discuss a question with the user in the loop.
+- An open-source **local web roundtable** (React, TypeScript, Tailwind, FastAPI, Server-Sent Events, localhost only): participants discuss a question with the user in the loop. The user chose a web interface over a native desktop app; a desktop package remains possible later.
 - **Independently configurable participants**: each has its own provider, model, effort and role (the engine already has this per agent).
 - **Same-provider and cross-provider** participants.
-- **Relay and roundtable modes.** Relay: one participant hands work to the next. Roundtable: participants see and answer each other. (Today's `symmetric` and `propose-critique` modes are the engine's first two.)
+- **Relay and roundtable modes.** Sequential relay is preserved as a planned mode: one participant hands work to the next. Roundtable: participants see and answer each other. (Today's `symmetric` and `propose-critique` modes are the engine's first two.)
 - **Shared context** between participants and sessions, built on the decision log and session state (see `docs/SPEC.md`, "Shared memory").
 - **Automatic stopping** when participants have nothing new to add (early stop exists; its limits are documented).
+- **Human intervention** (approved requirement): the user answers questions, adds notes, confirms or rejects items. Needs engine changes; a separate stage.
 - **User-owned provider connections**: each user signs in with their own accounts or keys.
 - **No hosting**: nothing runs on a server operated by this project, and no credentials or conversations pass through one.
 - **No third-AI moderator**: the participants and the user are the only voices.
 
 ## Open questions
 
-- **Desktop framework feasibility.** Which framework can ship a small, signed, offline-capable download on Windows, macOS and Linux, and keep the engine a separate process with no UI imports? Not decided; the Streamlit UI planned as Phase 3 may be only a prototype.
+- **Distribution of the web app.** How a non-technical user installs and launches the local backend and frontend (packaging, signing, updates). Decided only: web interface, engine kept framework-free, worker as a subprocess.
 - **Public authentication compliance.** Whether and how a distributed app may use consumer-subscription sign-in through the providers' official CLIs, under each provider's current terms. This must be checked with the providers' published terms before any release, not assumed.
 - **Collaboration effectiveness.** Does a second agent improve the plan enough to justify its cost? Benchmark single agent against `symmetric` against `propose-critique` on the same tasks, comparing plan quality, unsupported claims caught, tokens, calls and time. Until then the engine's value is unproven, not assumed.
 

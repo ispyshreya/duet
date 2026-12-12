@@ -58,3 +58,29 @@ def test_the_packages_third_party_dependencies_are_only_the_documented_ones():
         third_party |= {r for r in imported_roots(path.read_text(encoding="utf-8"))
                         if r not in stdlib and r not in {"duet", "__future__"}}
     assert third_party <= allowed, third_party
+
+
+# --- the web backend is a separate package that depends on the engine, never the reverse -------------------
+
+WEB_PACKAGE = PACKAGE.parent / "duet_web"
+WEB_ALLOWED = {"fastapi", "starlette", "uvicorn", "pydantic", "psutil"}
+
+
+def test_only_the_web_package_imports_a_web_framework():
+    assert violations(PACKAGE) == {}
+    assert any("fastapi" in roots for roots in (imported_roots(p.read_text(encoding="utf-8"))
+                                                for p in WEB_PACKAGE.rglob("*.py")))  # the check can see it
+
+
+def test_the_engine_never_imports_the_web_package():
+    for path in PACKAGE.rglob("*.py"):
+        assert "duet_web" not in imported_roots(path.read_text(encoding="utf-8")), path
+
+
+def test_the_web_packages_third_party_dependencies_are_only_the_documented_ones():
+    stdlib = __import__("sys").stdlib_module_names
+    third_party = set()
+    for path in WEB_PACKAGE.rglob("*.py"):
+        third_party |= {r for r in imported_roots(path.read_text(encoding="utf-8"))
+                        if r not in stdlib and r not in {"duet", "duet_web", "__future__"}}
+    assert third_party <= WEB_ALLOWED, third_party
